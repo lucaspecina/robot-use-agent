@@ -16,4 +16,5 @@ uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -e ".[de
 .venv/bin/python scripts/smoke_fake_episode.py     # real model, fake simulator (.env needed)
 ```
 
-Constants and logic adapted from PyRUA-Lean are Apache-2.0; see the file headers.
+Licensed under the Apache License 2.0 (see `LICENSE`). Constants and logic adapted from
+PyRUA-Lean are Apache-2.0 too; see `NOTICE` and the file headers.
