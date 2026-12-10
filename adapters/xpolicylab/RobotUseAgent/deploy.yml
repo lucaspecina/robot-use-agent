@@ -1,0 +1,32 @@
+policy_name: RobotUseAgent
+protocol: ws
+host: localhost
+port: null
+bench_name: null
+task_name: null
+ckpt_name: null
+env_cfg_type: null
+seed: null
+action_type: joint      # our own IK turns poses into joint targets
+gpu_id: null
+eval_batch: false       # one conversation drives one environment
+
+# The agent (values follow PyRUA-Lean's RoboDojo deploy.yml)
+model: null             # null: RUA_MODEL from the repo's .env (gpt-6-astra)
+max_cells: 100          # python calls per episode
+budget_s: 5400          # wall-clock ceiling per episode
+nudges: 20              # text-only replies tolerated
+max_completion_tokens: 8192
+reasoning_effort: high
+
+# A fixed program instead of the model (path, or env RUA_PROGRAM): no LLM calls
+program: null
+
+# Perception
+segmenter: sam3         # sam3 | none (none: locate/segment are unavailable; for wiring tests)
+sam3_device: cuda
+
+# The bridge: get_action is answered within poll_s (the client's request timeout is 120 s)
+poll_s: 20.0
+wrap_up_s: 30.0
+result_dir: ./results

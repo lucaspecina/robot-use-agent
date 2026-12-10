@@ -1,0 +1,10 @@
+robot-use-agent
+
+Parts of this project are adapted from PyRUA-Lean
+(https://github.com/DAGroup-PKU/PyRUA-Lean), Copyright 2026 PyRUA-Lean Contributors,
+licensed under the Apache License, Version 2.0: the ARX-X5 kinematic constants and
+motion/gripper logic (src/robot_use_agent/kinematics/arx_x5.py,
+src/robot_use_agent/benchmarks/robodojo/robot.py), camera constants
+(src/robot_use_agent/perception/camera.py), the SAM3 usage (perception/sam3.py), the
+knowledge text (agent/knowledge/robodojo.md), the bridge design and the XPolicyLab
+adapter scripts (adapters/xpolicylab/RobotUseAgent/).

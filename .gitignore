@@ -1,0 +1,21 @@
+# Reference repos and the benchmark, cloned as published (not ours)
+third_party/
+
+# Run outputs and logs
+logs/
+runs/
+results/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets
+.env
+
+# local symlinks to policy-server Python envs (see docs/status.md)
+.policy-envs/

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robot-use-agent"
+version = "0.0.1"
+description = "A robot-use agent: a VLM writes Python against task-space robot primitives; IK turns poses into joint commands."
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "scipy",
+    "pillow",
+    "pyyaml",
+    "openai>=1.60",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8"]
+# Walkthrough notebooks in notebooks/ (read a recorded episode; no simulator needed).
+notebooks = ["matplotlib", "nbformat", "nbconvert", "ipykernel"]
+# SAM3 and torch are installed separately in the policy env (CUDA build must match the GPU).
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
