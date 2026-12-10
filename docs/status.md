@@ -108,7 +108,7 @@ Vulkan only lists llvmpipe). Left deallocated; auto-shutdown at 05:00 UTC.
 - `tools/scene_snapshot/` (a demo_policy copy that saves the first camera frames) made the task
   contact sheets; `tools/scene_dump/dump_scene.py` dumps the head camera pose and lens.
 
-**GPT_6_Astra_Direct_EEF on `stack_bowls` (1 episode each):**
+**GPT_6_Astra_Direct_EEF on `stack_bowls` (1 episode each)**, run with `scripts/run-gpt-baseline.sh`:
 - The first two attempts stopped at ~LLM call 18-22 with HTTP 400: Azure allows at most
   **50 images per request** and the agent keeps every image by default (3 per turn). Fix:
   `L4_INSPECT_KEEP_ALL_IMAGES=0 L4_INSPECT_IMAGE_HORIZON=15`.
@@ -117,3 +117,8 @@ Vulkan only lists llvmpipe). Left deallocated; auto-shutdown at 05:00 UTC.
 - `notebooks/episode-walkthrough.ipynb` takes one of those episodes apart step by step: what
   the model receives, its raw tool call, grasp point → flange → CuRobo → joint steps, and the
   missed grasp it noticed and corrected. Its data (the trace) is in `logs/` (not in git).
+
+**What lives only on the VM** (disk kept while deallocated): the RoboDojo clone and assets, the
+`~/.rua-llm.env` key file, copies of `scripts/` and `tools/` (synced one way from this repo with
+rsync; nothing was edited there), and run outputs: traces in `~/l4-traces` (one copied to
+`logs/robodojo-vm/traces/`), eval videos in `~/robodojo/eval_result`, logs in `~/logs`.
