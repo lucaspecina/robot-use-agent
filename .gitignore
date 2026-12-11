@@ -19,3 +19,6 @@ __pycache__/
 
 # local symlinks to policy-server Python envs (see docs/status.md)
 .policy-envs/
+
+# VM names for scripts/view-episode.sh (this repo is public)
+vm.env

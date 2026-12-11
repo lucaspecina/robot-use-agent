@@ -1,0 +1,36 @@
+{
+ "source": "tools/scene_dump/dump_scene.py on RoboDojo stack_bowls, 2026-12-09; the head camera is fixed in the scene",
+ "cameras": {
+  "/World/envs/env_0/Camera_0/cam_head": {
+   "world_matrix_rowvec": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.8660253513624241,
+     0.5000000907975817,
+     0.0
+    ],
+    [
+     0.0,
+     -0.5000000907975817,
+     0.8660253513624241,
+     0.0
+    ],
+    [
+     0.0,
+     -0.4099999964237213,
+     1.3079999685287476,
+     1.0
+    ]
+   ],
+   "focal_length": 100.0,
+   "horizontal_aperture": 222.1199951171875,
+   "vertical_aperture": 142.66000366210938
+  }
+ }
+}

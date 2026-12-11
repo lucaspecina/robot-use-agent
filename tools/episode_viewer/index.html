@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Episodio de los bowls</title>
+<title>Visor de episodio</title>
 <meta name="claude:search" content="Visor interactivo de un episodio de robot simulado: un modelo de lenguaje mira tres cámaras, escribe una nota y manda la pinza a un destino. Se recorre llamada por llamada con una línea de tiempo, con marcas sobre la imagen que muestran dónde está la pinza y adónde va, y una reproducción del movimiento. Parecido a un reproductor de repeticiones o a un depurador paso a paso.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -94,7 +94,7 @@ details pre{font-size:13px;max-height:420px;overflow:auto}
  <div class="wrap">
   <div class="top">
    <div>
-    <h1>GPT apila los bowls, llamada por llamada</h1>
+    <h1 id="h1">Un episodio, llamada por llamada</h1>
     <p class="instr">Tarea: <b id="instr">…</b></p>
    </div>
    <div class="verdict" id="verdict"></div>
@@ -167,6 +167,7 @@ details pre{font-size:13px;max-height:420px;overflow:auto}
  </div>
 </section>
 
+<!-- episode data -->
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -255,7 +256,7 @@ function show(i) {
   const c = call(), t = turn();
   $('#cn').textContent = c.n;
   const spent = D.calls.slice(0, cur + 1).reduce((a, x) => a + x.latency, 0);
-  $('#steps').textContent = `paso del simulador ${t.env_step} de ${D.step_limit} · ${nf(spent / 60)} min esperando al modelo hasta acá`;
+  $('#steps').textContent = `paso del simulador ${t.env_step}${D.step_limit ? ' de ' + D.step_limit : ''} · ${nf(spent / 60)} min esperando al modelo hasta acá`;
   for (const cam of CAMS) $('#f-' + cam + ' img.still').src = t.frames[cam];
   $('#ov').innerHTML = marks(c);
   $('#note').textContent = c.note || '(sin nota)';
@@ -287,15 +288,18 @@ function tick() {
 function init() {
   $('#load').remove();
   $('#instr').textContent = `"${D.instruction}"`;
+  $('#h1').textContent = `${D.task}, llamada por llamada`;
+  document.title = `Episodio ${D.task}`;
+  const lim = D.step_limit ? ` de ${D.step_limit}` : '';
   $('#ct').textContent = D.calls.length;
-  $('#verdict').textContent = `${D.success ? 'Éxito' : 'Fallo'} en el paso ${D.end_step} de ${D.step_limit}`;
+  $('#verdict').textContent = `${D.success ? 'Éxito' : 'Fallo'} en el paso ${D.end_step}${lim}`;
   $('#tl').innerHTML = D.calls.map(c => `<button type="button" aria-label="Llamada ${c.n}${c.moved ? '' : ', orden imposible'}" class="${c.moved ? '' : 'bad'}"></button>`).join('');
   document.querySelectorAll('#tl button').forEach((b, k) => b.addEventListener('click', () => { stop(); show(k); }));
   const refused = D.calls.filter(c => !c.moved).length, mins = D.calls.reduce((a, c) => a + c.latency, 0) / 60;
   const tin = D.calls.reduce((a, c) => a + (c.tokens_in || 0), 0);
   $('#nums').innerHTML = [
     [D.calls.length, 'llamadas al modelo'], [refused, 'órdenes imposibles'],
-    [nf(mins), 'minutos esperando al modelo'], [`${D.end_step}`, `pasos del simulador, de ${D.step_limit} posibles`],
+    [nf(mins), 'minutos esperando al modelo'], [`${D.end_step}`, D.step_limit ? `pasos del simulador, de ${D.step_limit} posibles` : 'pasos del simulador'],
     [`${Math.round(tin / 1000)} mil`, 'tokens de entrada, sobre todo imágenes'],
   ].map(([v, l]) => `<div><b>${esc(v)}</b>${esc(l)}</div>`).join('');
   $('#prompt').textContent = D.prompt_system + '\n\n────────\n\n' + D.prompt_goal;
@@ -326,7 +330,7 @@ const st = document.createElement('style');
 st.textContent = '#ov .lb{font:600 var(--fs,13px) "Libre Franklin",system-ui,sans-serif;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:3.5px;stroke-linejoin:round}';
 document.head.append(st);
 
-fetch('episode.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+(window.EPISODE ? Promise.resolve(window.EPISODE) : fetch('episode.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }))
   .then(d => { D = d; init(); })
   .catch(err => { $('#load').textContent = 'No se pudo cargar el episodio (' + err.message + ').'; });
 }

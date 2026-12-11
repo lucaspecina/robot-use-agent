@@ -1,18 +1,22 @@
 """Build a post-mortem viewer for one recorded GPT_6_Astra_Direct_EEF episode.
 
-Usage:
+Usage (scripts/view-episode.sh wraps this and also fetches the episode from the VM):
     .venv/bin/python tools/episode_viewer/build_viewer.py <trace_dir> [<out_dir>]
 
 <trace_dir> is what the agent wrote to $L4_INSPECT_TRACE_DIR (layout-0/ with the
-transcript and frames) plus scene_dump.json (the head camera's pose, from
-tools/scene_dump/dump_scene.py). The output folder holds index.html, episode.json
-and the images; open it through any static web server, or publish it as an artifact.
+transcript and frames), optionally with scene_dump.json (the head camera's pose, from
+tools/scene_dump/dump_scene.py); without it, head_camera_stack_bowls.json is used.
+
+Two outputs:
+- <out_dir>/ with index.html, episode.json and the images (to publish as an artifact);
+- <out_dir>.html, the same page in one self-contained file that opens with a double click.
 
 Nothing here talks to the simulator: everything comes from the recording.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import shutil
 import sys
@@ -128,8 +132,35 @@ def sprite(ep: wh.Episode, camera: str, start: int, end: int, out: Path) -> int:
     return len(idx)
 
 
+def load_episode(trace_dir: Path) -> wh.Episode:
+    transcript = json.loads((trace_dir / "layout-0/l4_inspect_transcript.json").read_text())
+    dump = trace_dir / "scene_dump.json"
+    if not dump.exists():
+        dump = HERE / "head_camera_stack_bowls.json"
+        print(f"note: {trace_dir.name} has no scene_dump.json; using the head camera measured on stack_bowls")
+    camera = json.loads(dump.read_text())["cameras"][wh.HEAD_CAMERA]
+    return wh.Episode(trace_dir, transcript, camera)
+
+
+def standalone(out: Path, data: dict, dest: Path) -> None:
+    """The page with the data and every image inlined, as one file."""
+    def inline(v):
+        if isinstance(v, str) and v.endswith(".jpg") and (out / v).is_file():
+            return "data:image/jpeg;base64," + base64.b64encode((out / v).read_bytes()).decode()
+        if isinstance(v, dict):
+            return {k: inline(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [inline(x) for x in v]
+        return v
+    payload = json.dumps(inline(data), ensure_ascii=False).replace("</", "<\\/")
+    html = (out / "index.html").read_text()
+    marker = "<!-- episode data -->"
+    assert html.count(marker) == 1
+    dest.write_text(html.replace(marker, f"<script>window.EPISODE = {payload};</script>"))
+
+
 def build(trace_dir: Path, out: Path) -> None:
-    ep = wh.Episode.load(trace_dir)
+    ep = load_episode(trace_dir)
     t = ep.transcript
     out.mkdir(parents=True, exist_ok=True)
     shutil.copy(HERE / "index.html", out / "index.html")
@@ -163,8 +194,7 @@ def build(trace_dir: Path, out: Path) -> None:
                 "sprites": sprites, "n": n,
             }
         arrival = arrival_check(ep, i) if i + 1 < len(ep.turns) else []
-        turns.append({"env_step": obs["env_step"], "frames": frames, "exec": execution,
-                      "arrival": arrival, "state_text": ep.state_text(i)})
+        turns.append({"env_step": obs["env_step"], "frames": frames, "exec": execution, "arrival": arrival})
 
         for call in ep.calls(i):
             targets = (call.get("arguments") or {}).get("targets") or {}
@@ -202,7 +232,9 @@ def build(trace_dir: Path, out: Path) -> None:
 
     last_exec = next(tu["exec"] for tu in reversed(turns) if tu["exec"])
     data = {
-        "task": t["task"], "instruction": t["instruction"], "step_limit": wh.STEP_LIMIT,
+        "task": t["task"], "instruction": t["instruction"],
+        # RoboDojo's per-task step limit is not in the trace; only stack_bowls' is known here
+        "step_limit": wh.STEP_LIMIT if t["task"] == "stack_bowls" else None,
         "success": bool(t["official_success"] and t["official_success"][0]),
         "end_step": last_exec["end"],
         "model": t["policy_config"].get("model"),
@@ -212,9 +244,12 @@ def build(trace_dir: Path, out: Path) -> None:
         "grid": grid(ep), "turns": turns, "calls": calls,
     }
     (out / "episode.json").write_text(json.dumps(data, ensure_ascii=False))
+    single = out.parent / f"{out.name}.html"
+    standalone(out, data, single)
     files = sum(1 for _ in out.rglob("*") if _.is_file())
-    size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
-    print(f"{out}: {len(calls)} calls, {len(turns)} turns, {files} files, {size / 1e6:.1f} MB")
+    print(f"{len(calls)} model calls, {len(turns)} turns")
+    print(f"folder (to publish): {out}  ({files} files)")
+    print(f"single file:         {single}  ({single.stat().st_size / 1e6:.0f} MB)")
 
 
 if __name__ == "__main__":
