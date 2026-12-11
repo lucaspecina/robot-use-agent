@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Episodio de los bowls</title>
+<meta name="claude:search" content="Visor interactivo de un episodio de robot simulado: un modelo de lenguaje mira tres cámaras, escribe una nota y manda la pinza a un destino. Se recorre llamada por llamada con una línea de tiempo, con marcas sobre la imagen que muestran dónde está la pinza y adónde va, y una reproducción del movimiento. Parecido a un reproductor de repeticiones o a un depurador paso a paso.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f4e8e3);--mut:light-dark(#5e504b,#bdaca5);--pan:light-dark(#fff4f0,#281d19);--line:light-dark(#e9c4ba,#45342e);--teal:light-dark(#0d7680,#52b8c0);--cla:light-dark(#990f3d,#f06a92);--on:light-dark(#fff,#1c1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,44px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0 0 10px}
+h2{font-weight:800;font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 14px}
+h3{font-size:17px;font-weight:800;margin:0 0 6px}
+p{margin:0 0 10px}
+code,pre{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
+.instr{font-size:18px;color:var(--mut);margin:0}
+.instr b{color:var(--ink)}
+.verdict{font-weight:800;font-size:18px;color:var(--teal)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin:18px 0 6px}
+.count{font-size:18px}.count b{font-size:30px;font-weight:800}
+.count span{color:var(--mut);font-size:16px;margin-left:14px}
+.ctl{display:flex;gap:8px}
+.ctl button{min-height:44px;padding:0 16px;border:2px solid var(--ink);background:none;border-radius:999px;font-weight:600}
+.ctl #play{background:var(--ink);color:var(--on)}
+.tl{position:relative;display:flex;margin:4px 0 2px}
+.tl::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--line)}
+.tl button{flex:1;height:40px;border:0;background:none;padding:0;position:relative}
+.tl button::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--bg);border:2px solid var(--mut)}
+.tl button.done::after{background:var(--mut)}
+.tl button.bad::after{border-color:var(--cla);background:var(--bg)}
+.tl button.cur::after{width:20px;height:20px;margin:-10px 0 0 -10px;background:var(--teal);border-color:var(--teal)}
+.tl button.cur.bad::after{background:var(--cla);border-color:var(--cla)}
+.tlcap{color:var(--mut);font-size:14px;margin:0}
+.main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:22px;margin-top:16px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.cams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cams figure{margin:0}
+.cams figure.head{grid-column:1/-1}
+.frame{position:relative;aspect-ratio:4/3;overflow:hidden;background:#000;border-radius:6px}
+.frame img.still{width:100%;height:100%;display:block}
+.spr{position:absolute;inset:0;overflow:hidden;display:none}
+.spr img{height:100%;display:block;max-width:none}
+.frame.run .spr{display:block}
+.frame svg{position:absolute;inset:0;width:100%;height:100%}
+figcaption{font-size:14px;color:var(--mut);margin-top:4px}
+.camctl{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-top:10px}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
+label.chk input{width:20px;height:20px;accent-color:var(--teal)}
+.side{display:flex;flex-direction:column;gap:12px}
+.side section{background:var(--pan);border-radius:8px;padding:14px 16px;outline:3px solid transparent;transition:outline-color .2s}
+.side small{display:block;color:var(--mut);font-size:14px;margin-top:6px}
+#note{font-size:17px}
+table.ord{border-collapse:collapse;width:100%;font-size:15px;margin:2px 0 8px}
+.ord th{font-weight:600;color:var(--mut);text-align:left;font-size:13px;padding:0 10px 4px 0}
+.ord td{padding:5px 10px 5px 0;border-top:1px solid var(--line);vertical-align:top}
+.ord td:first-child{color:var(--mut);white-space:nowrap}
+.ord td b{color:var(--cla)}
+#def{background:var(--bg);margin-top:12px;padding:0 14px}
+#def ul{padding-left:20px;margin:0 0 8px}#def li{margin-bottom:4px}
+#raw{background:var(--bg);padding:10px 12px;border-radius:6px;margin:4px 0 10px}
+.arm{margin:0 0 6px}.arm b{display:block}
+.arm ul{margin:2px 0 0;padding-left:20px}
+.tag{display:inline-block;font-size:14px;font-weight:600;padding:1px 10px;border-radius:999px;background:var(--cla);color:#fff;margin-left:6px;vertical-align:2px}
+#s-act h3,#s-act .arm b{color:var(--cla)}
+#s-note h3{color:var(--teal)}
+details{background:var(--pan);border-radius:8px;padding:0 16px}
+details[open]{padding-bottom:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+details pre{font-size:13px;max-height:420px;overflow:auto}
+.how{background:var(--ink);color:var(--bg)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px 20px;margin:4px 0 18px}
+.nums div{font-size:15px;opacity:.9}.nums b{display:block;font-size:34px;font-weight:800;line-height:1.1;opacity:1}
+.how details{background:none;border:1px solid color-mix(in srgb,var(--bg) 35%,transparent);margin-top:10px}
+.how details pre{color:var(--bg)}
+#load{color:var(--mut)}
+@media(max-width:600px){#steps{display:block;margin:0}}
+@media(prefers-reduced-motion:reduce){.side section{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>GPT apila los bowls, llamada por llamada</h1>
+    <p class="instr">Tarea: <b id="instr">…</b></p>
+   </div>
+   <div class="verdict" id="verdict"></div>
+  </div>
+ </div>
+</header>
+
+<main class="band" style="padding-top:0">
+ <div class="wrap">
+  <p id="load">Cargando el episodio…</p>
+  <div class="bar">
+   <div class="count">Llamada al modelo <b id="cn">–</b> de <span id="ct" style="margin:0;font-size:inherit;color:inherit">–</span><span id="steps"></span></div>
+   <div class="ctl">
+    <button id="prev" type="button" aria-label="Llamada anterior">←</button>
+    <button id="play" type="button">Reproducir</button>
+    <button id="next" type="button" aria-label="Llamada siguiente">→</button>
+   </div>
+  </div>
+  <div class="tl" id="tl" role="group" aria-label="Llamadas al modelo"></div>
+  <p class="tlcap">Cada círculo es una llamada al modelo. Los rojos son órdenes que el robot no pudo hacer.</p>
+
+  <div class="main">
+   <div>
+    <div class="cams">
+     <figure class="head"><div class="frame" id="f-head"><img class="still" alt="Cámara de la cabeza"><div class="spr"><img alt=""></div><svg viewBox="0 0 640 480" preserveAspectRatio="none" id="ov"></svg></div><figcaption id="cap-head">Cámara de la cabeza</figcaption></figure>
+     <figure><div class="frame" id="f-left_wrist"><img class="still" alt="Cámara de la muñeca izquierda"><div class="spr"><img alt=""></div></div><figcaption>Muñeca izquierda</figcaption></figure>
+     <figure><div class="frame" id="f-right_wrist"><img class="still" alt="Cámara de la muñeca derecha"><div class="spr"><img alt=""></div></div><figcaption>Muñeca derecha</figcaption></figure>
+    </div>
+    <div class="camctl">
+     <label class="chk"><input type="checkbox" id="grid"> Cuadrícula de la mesa</label>
+    </div>
+   </div>
+
+   <div class="side">
+    <section id="s-note">
+     <h3>Lo que escribe</h3>
+     <p id="note"></p>
+     <small id="think"></small>
+    </section>
+    <section id="s-act">
+     <h3>La orden <span id="tag"></span></h3>
+     <pre id="raw"></pre>
+     <div id="words"></div>
+     <details id="def" open><summary>Qué acepta move_eef</summary>
+      <p>Lleva la pinza a un punto fijo de la mesa: el punto que queda entre las puntas de sus dedos.</p>
+      <ul>
+       <li><b>x, y, z</b>: la posición, en metros. Es absoluta, como una dirección: x va de izquierda (−) a derecha (+), y de cerca (−) a lejos (+) del robot, z es la altura (la mesa está a 0,765).</li>
+       <li><b>pitch, roll, yaw</b>: hacia dónde apunta la pinza, en grados. Con los tres en 0 apunta derecho hacia abajo; con pitch 90 queda horizontal, apuntando hacia adelante.</li>
+       <li><b>pinza</b>: 1 abierta, 0 cerrada. Se abre o se cierra recién cuando el brazo llegó.</li>
+      </ul>
+      <p>Cada nombre lleva el brazo adelante (<code>left_y</code>, <code>right_z</code>). GPT nombra sólo lo que quiere cambiar; si nombra los dos brazos, se mueven a la vez. Además escribe una nota de una o dos frases.</p>
+     </details>
+    </section>
+    <section id="s-exec">
+     <h3>Lo que pasa</h3>
+     <div id="exec"></div>
+    </section>
+   </div>
+  </div>
+ </div>
+</main>
+
+<section class="band how">
+ <div class="wrap">
+  <div>
+   <h2>El episodio entero</h2>
+   <div class="nums" id="nums"></div>
+   <details><summary>Instrucciones fijas que recibió al empezar</summary><pre id="prompt"></pre></details>
+  </div>
+ </div>
+</section>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = (v, d = 1) => Number(v).toFixed(d).replace('.', ',');
+const CAMS = ['head', 'left_wrist', 'right_wrist'];
+const ARM = {left: 'Brazo izquierdo', right: 'Brazo derecho'};
+const SHORT = {left: 'izq.', right: 'der.'};
+let D = null, cur = 0, playing = false, auto = null, anim = null, showGrid = false;
+
+const call = () => D.calls[cur];
+const turn = () => D.turns[call().turn];
+
+function lab(x, y, text, side, color) {
+  const fs = 13 * 640 / ($('#ov').clientWidth || 640), w = text.length * fs * 0.56;
+  let anchor = side < 0 ? 'end' : 'start', tx = x + side * 13;
+  if (side < 0 && tx - w < 4) { anchor = 'start'; tx = x + 13; }
+  if (side > 0 && tx + w > 636) { anchor = 'end'; tx = x - 13; }
+  return `<text class="lb" x="${tx}" y="${y}" text-anchor="${anchor}"${color ? ` style="fill:${color}"` : ''}>${esc(text)}</text>`;
+}
+
+function marks(c) {
+  let s = '<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffd400"/></marker></defs>';
+  if (showGrid) for (const g of D.grid) {
+    s += `<line x1="${g.a[0]}" y1="${g.a[1]}" x2="${g.b[0]}" y2="${g.b[1]}" stroke="#fff" stroke-opacity="${g.main ? .6 : .28}" stroke-width="${g.main ? 1.6 : 1}"/>`;
+    s += `<text class="lb" x="${g.a[0]}" y="${g.a[1] + (g.t[0] === 'x' ? 16 : -4)}" text-anchor="${g.t[0] === 'x' ? 'middle' : 'end'}">${esc(g.t)}</text>`;
+  }
+  for (const a of c.arms) {
+    const bad = !c.moved, col = bad ? '#ff5470' : '#ffd400';
+    if (a.now && a.now_floor) s += `<line x1="${a.now[0]}" y1="${a.now[1]}" x2="${a.now_floor[0]}" y2="${a.now_floor[1]}" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+    if (a.target && a.target_floor) s += `<line x1="${a.target[0]}" y1="${a.target[1]}" x2="${a.target_floor[0]}" y2="${a.target_floor[1]}" stroke="${col}" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+    if (a.now && a.target && Math.hypot(a.target[0] - a.now[0], a.target[1] - a.now[1]) > 14)
+      s += `<line x1="${a.now[0]}" y1="${a.now[1]}" x2="${a.target[0]}" y2="${a.target[1]}" stroke="${col}" stroke-width="2.6" ${bad ? 'stroke-dasharray="6 4"' : 'marker-end="url(#ah)"'}/>`;
+    if (a.now) s += `<circle cx="${a.now[0]}" cy="${a.now[1]}" r="9" fill="none" stroke="#000" stroke-width="5"/><circle cx="${a.now[0]}" cy="${a.now[1]}" r="9" fill="none" stroke="#fff" stroke-width="2.6"/>` + lab(a.now[0], a.now[1] - 11, `${SHORT[a.arm]} inicio`, -1);
+    if (a.target) {
+      const [x, y] = a.target, k = 8;
+      s += `<path d="M${x - k} ${y - k}L${x + k} ${y + k}M${x - k} ${y + k}L${x + k} ${y - k}" stroke="#000" stroke-width="6"/><path d="M${x - k} ${y - k}L${x + k} ${y + k}M${x - k} ${y + k}L${x + k} ${y - k}" stroke="${col}" stroke-width="3"/>` + lab(x, y + 18, `${SHORT[a.arm]} ${bad ? 'imposible' : 'destino'}`, 1, col);
+    }
+  }
+  return s;
+}
+
+function sizeLabels() {
+  const ov = $('#ov'), w = ov.clientWidth || 640;
+  ov.style.setProperty('--fs', (13 * 640 / w).toFixed(1) + 'px');
+}
+
+function words(c) {
+  if (c.tool !== 'move_eef') return `<p>Usó la herramienta <code>${esc(c.tool)}</code>.</p>`;
+  return c.arms.map(a => `<div class="arm"><b>${ARM[a.arm]}</b><div class="scroll"><table class="ord"><thead><tr><th></th><th>estaba en</th><th>GPT pide</th><th>diferencia</th></tr></thead><tbody>`
+    + a.rows.map(r => `<tr><td>${esc(r.dim)}</td><td>${esc(r.before)}</td><td><b>${esc(r.asked)}</b></td><td>${esc(r.change)}</td></tr>`).join('')
+    + '</tbody></table></div></div>').join('')
+    + '<small>GPT da puntos fijos de la mesa, no cuánto moverse. La diferencia la calcula esta página. Lo que GPT no nombra queda como está.</small>';
+}
+
+function execText(c, t) {
+  if (!c.moved) return `<p>No se movió. El planificador no encontró cómo llevar la pinza ahí.</p><p>GPT recibe este aviso y en la llamada siguiente propone otro destino:</p><pre>${esc(c.result)}</pre>`;
+  const e = t.exec, secs = (c.result.match(/\(([\d.]+)s\)/) || [])[1];
+  let s = `<p>El planificador encontró camino: el brazo se movió durante ${e.waypoints} pasos del simulador${secs ? ` (${nf(secs)} s)` : ''}.`;
+  if (e.grip_wp) s += ` Los últimos ${e.grip_wp} son para abrir o cerrar la pinza, cuando el brazo ya llegó.`;
+  s += '</p>';
+  for (const a of t.arrival) s += `<p>Al terminar, la pinza del ${ARM[a.arm].toLowerCase()} quedó a <b>${a.mm} mm</b> del destino. GPT recibe esta distancia en la llamada siguiente.</p>`;
+  if (e.end_mid) s += `<p><b>El episodio terminó en el paso ${e.end}, en medio de este movimiento, y RoboDojo lo dio por ${D.success ? 'exitoso' : 'fallido'}.</b></p>`;
+  return s;
+}
+
+function playMove() {
+  clearInterval(anim); anim = null;
+  const c = call(), t = turn(), e = c.moved && t.exec;
+  for (const cam of CAMS) $('#f-' + cam).classList.toggle('run', !!e);
+  $('#cap-head').textContent = e
+    ? `Cámara de la cabeza, pasos ${e.start} a ${e.end}. Aro blanco: dónde arrancó la pinza. Cruz amarilla: adónde la manda.`
+    : `Cámara de la cabeza en el paso ${t.env_step}: el robot no se movió. Cruz roja: el destino que pidió y no se pudo alcanzar.`;
+  if (!e) return;
+  let k = 0, hold = 0;
+  const step = () => {
+    for (const cam of CAMS) $('#f-' + cam + ' .spr img').style.transform = `translateX(${-k * 100 / e.n}%)`;
+    if (k < e.n - 1) k++; else if (++hold > 6) { k = 0; hold = 0; }
+  };
+  for (const cam of CAMS) { const im = $('#f-' + cam + ' .spr img'); im.src = e.sprites[cam]; im.style.width = e.n * 100 + '%'; }
+  step(); anim = setInterval(step, 160);
+}
+
+function show(i) {
+  cur = Math.max(0, Math.min(D.calls.length - 1, i));
+  const c = call(), t = turn();
+  $('#cn').textContent = c.n;
+  const spent = D.calls.slice(0, cur + 1).reduce((a, x) => a + x.latency, 0);
+  $('#steps').textContent = `paso del simulador ${t.env_step} de ${D.step_limit} · ${nf(spent / 60)} min esperando al modelo hasta acá`;
+  for (const cam of CAMS) $('#f-' + cam + ' img.still').src = t.frames[cam];
+  $('#ov').innerHTML = marks(c);
+  $('#note').textContent = c.note || '(sin nota)';
+  $('#think').textContent = `Tardó ${nf(c.latency)} s en responder. ` + (c.tokens_reasoning ? `Pensó ${c.tokens_reasoning} tokens que la API no muestra.` : 'En esta llamada no usó razonamiento interno.');
+  $('#raw').textContent = c.raw;
+  $('#tag').innerHTML = c.moved ? '' : '<span class="tag">imposible</span>';
+  $('#words').innerHTML = words(c);
+  $('#exec').innerHTML = execText(c, t);
+  document.querySelectorAll('#tl button').forEach((b, k) => { b.classList.toggle('cur', k === cur); b.classList.toggle('done', k < cur); });
+  if (location.hash !== '#call-' + c.n) location.hash = 'call-' + c.n;
+  const nx = D.calls[cur + 1];
+  if (nx) for (const cam of CAMS) new Image().src = D.turns[nx.turn].frames[cam];
+  playMove();
+}
+
+function stop() { playing = false; clearTimeout(auto); $('#play').textContent = 'Reproducir'; }
+
+function tick() {
+  if (!playing) return;
+  const c = call(), t = turn();
+  const wait = Math.max(5000, c.moved && t.exec ? 160 * (t.exec.n + 6) : 0);
+  auto = setTimeout(() => {
+    if (!playing) return;
+    if (cur < D.calls.length - 1) show(cur + 1); else return stop();
+    tick();
+  }, wait);
+}
+
+function init() {
+  $('#load').remove();
+  $('#instr').textContent = `"${D.instruction}"`;
+  $('#ct').textContent = D.calls.length;
+  $('#verdict').textContent = `${D.success ? 'Éxito' : 'Fallo'} en el paso ${D.end_step} de ${D.step_limit}`;
+  $('#tl').innerHTML = D.calls.map(c => `<button type="button" aria-label="Llamada ${c.n}${c.moved ? '' : ', orden imposible'}" class="${c.moved ? '' : 'bad'}"></button>`).join('');
+  document.querySelectorAll('#tl button').forEach((b, k) => b.addEventListener('click', () => { stop(); show(k); }));
+  const refused = D.calls.filter(c => !c.moved).length, mins = D.calls.reduce((a, c) => a + c.latency, 0) / 60;
+  const tin = D.calls.reduce((a, c) => a + (c.tokens_in || 0), 0);
+  $('#nums').innerHTML = [
+    [D.calls.length, 'llamadas al modelo'], [refused, 'órdenes imposibles'],
+    [nf(mins), 'minutos esperando al modelo'], [`${D.end_step}`, `pasos del simulador, de ${D.step_limit} posibles`],
+    [`${Math.round(tin / 1000)} mil`, 'tokens de entrada, sobre todo imágenes'],
+  ].map(([v, l]) => `<div><b>${esc(v)}</b>${esc(l)}</div>`).join('');
+  $('#prompt').textContent = D.prompt_system + '\n\n────────\n\n' + D.prompt_goal;
+  const m = location.hash.match(/^#call-(\d+)$/);
+  show(m ? D.calls.findIndex(c => c.n === +m[1]) : 0);
+  sizeLabels();
+}
+
+$('#prev').addEventListener('click', () => { stop(); show(cur - 1); });
+$('#next').addEventListener('click', () => { stop(); show(cur + 1); });
+$('#play').addEventListener('click', () => {
+  if (playing) return stop();
+  if (cur === D.calls.length - 1) show(0);
+  playing = true; $('#play').textContent = 'Pausa'; tick();
+});
+$('#grid').addEventListener('change', e => { showGrid = e.target.checked; $('#ov').innerHTML = marks(call()); });
+addEventListener('keydown', e => {
+  if (!D || e.target.closest('input,textarea,summary')) return;
+  if (e.key === 'ArrowRight') { stop(); show(cur + 1); }
+  else if (e.key === 'ArrowLeft') { stop(); show(cur - 1); }
+});
+addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#call-(\d+)$/), k = m && D ? D.calls.findIndex(c => c.n === +m[1]) : -1;
+  if (k >= 0 && k !== cur) { stop(); show(k); }
+});
+const ro = new ResizeObserver(() => { sizeLabels(); if (D) $('#ov').innerHTML = marks(call()); }); ro.observe($('#ov'));
+const st = document.createElement('style');
+st.textContent = '#ov .lb{font:600 var(--fs,13px) "Libre Franklin",system-ui,sans-serif;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:3.5px;stroke-linejoin:round}';
+document.head.append(st);
+
+fetch('episode.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(d => { D = d; init(); })
+  .catch(err => { $('#load').textContent = 'No se pudo cargar el episodio (' + err.message + ').'; });
+}
+</script>
+</body>
+</html>
